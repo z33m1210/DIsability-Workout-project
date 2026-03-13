@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  age          Int?
+  weight       Float?
+  height       Float?
+  fitnessLevel String   @default("BEGINNER") @map("fitness_level") // Storing enum as String in SQLite
+  role         String   @default("USER") // Storing enum as String
+  isDeleted    Boolean  @default(false) @map("is_deleted")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  disabilityProfiles DisabilityProfile[]
+  workoutPlans       WorkoutPlan[]
+  progressLogs       ProgressLog[]
+  sessions           Session[]
+
+  @@map("users")
+}
+
+model DisabilityProfile {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  disabilityType  String   @map("disability_type") // Storing enum as String
+  affectedSide    String   @default("NA") @map("affected_side")
+  severity        String   @default("MODERATE")
+  additionalNotes String?  @map("additional_notes")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutPlans WorkoutPlan[]
+
+  @@map("disability_profiles")
+}
+
+model Exercise {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  instructions    String   // Store JSON as String in SQLite
+  muscleGroups    String   @map("muscle_groups") // Store JSON as String
+  difficulty      String   // Enum as String
+  durationSeconds Int?     @map("duration_seconds")
+  equipmentNeeded String?  @map("equipment_needed")
+  disabilityTypes String   @map("disability_types") // Store JSON as String
+  mediaUrl        String?  @map("media_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  workoutDayExercises WorkoutDayExercise[]
+  progressLogs        ProgressLog[]
+
+  @@map("exercises")
+}
+
+model WorkoutPlan {
+  id                  String   @id @default(uuid())
+  userId              String   @map("user_id")
+  disabilityProfileId String   @map("disability_profile_id")
+  planName            String   @map("plan_name")
+  weeksDuration       Int      @default(4) @map("weeks_duration")
+  isActive            Boolean  @default(true) @map("is_active")
+  generatedAt         DateTime @default(now()) @map("generated_at")
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  disabilityProfile DisabilityProfile @relation(fields: [disabilityProfileId], references: [id], onDelete: Cascade)
+  workoutDays       WorkoutDay[]
+
+  @@map("workout_plans")
+}
+
+model WorkoutDay {
+  id        String  @id @default(uuid())
+  planId    String  @map("plan_id")
+  dayNumber Int     @map("day_number") // 1-7
+  dayLabel  String  @map("day_label")
+  isRestDay Boolean @default(false) @map("is_rest_day")
+
+  plan      WorkoutPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercises WorkoutDayExercise[]
+
+  @@map("workout_days")
+}
+
+model WorkoutDayExercise {
+  id                    String  @id @default(uuid())
+  dayId                 String  @map("day_id")
+  exerciseId            String  @map("exercise_id")
+  sets                  Int     @default(3)
+  reps                  Int?
+  holdSeconds           Int?    @map("hold_seconds")
+  restBetweenSetSeconds Int     @default(60) @map("rest_between_sets_seconds")
+  orderIndex            Int     @map("order_index")
+  modifications         String? // disability-specific tips
+
+  day      WorkoutDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exercise Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@map("workout_day_exercises")
+}
+
+model NutritionPlan {
+  id             String   @id @default(uuid())
+  disabilityType String   @map("disability_type") // Enum
+  mealType       String   @map("meal_type") // Enum
+  foodName       String   @map("food_name")
+  description    String?
+  benefits       String?
+  foodsToAvoid   String?  @map("foods_to_avoid") // JSON string
+  supplements    String?  // JSON string
+  hydration      String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@map("nutrition_plans")
+}
+
+model RecoveryGuide {
+  id             String   @id @default(uuid())
+  disabilityType String   @map("disability_type")
+  category       String
+  title          String
+  content        String
+  priorityOrder  Int      @default(0) @map("priority_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@map("recovery_guides")
+}
+
+model ProgressLog {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  exerciseId      String   @map("exercise_id")
+  loggedAt        DateTime @default(now()) @map("logged_at")
+  setsCompleted   Int      @map("sets_completed")
+  repsCompleted   Int?     @map("reps_completed")
+  durationSeconds Int?     @map("duration_seconds")
+  painLevel       Int?     @map("pain_level") // 1–10
+  notes           String?
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@map("progress_logs")
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  refreshTokenHash String   @map("refresh_token_hash")
+  expiresAt        DateTime @map("expires_at")
+  ipAddress        String?  @map("ip_address")
+  userAgent        String?  @map("user_agent")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
